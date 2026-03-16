@@ -68,3 +68,6 @@ storage/     向量数据库
 
 
 
+忽略
+
+opencode -s ses_30a340007ffeFSsmMZE7cbWwV3

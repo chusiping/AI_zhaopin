@@ -43,19 +43,54 @@ def ensure_indexed():
     """确保简历已索引"""
     logger.info("开始检查索引...")
     model = get_model()
-    client = get_client()
     
-    collections = client.get_collections().collections
-    collection_names = [c.name for c in collections]
+    try:
+        client = QdrantClient(path=STORAGE_PATH)
+    except Exception as e:
+        logger.error(f"连接Qdrant失败: {e}")
+        return
+    
+    collections = client.get_collections()
+    collection_names = [c.name for c in collections.collections]
     logger.info(f"已有集合: {collection_names}")
+    
+    need_reindex = False
     
     if COLLECTION_NAME not in collection_names:
         logger.info(f"创建集合: {COLLECTION_NAME}")
+        need_reindex = True
+    else:
+        logger.info("集合已存在，检查数据...")
+        try:
+            count = client.count(collection_name=COLLECTION_NAME)
+            logger.info(f"集合中已有 {count} 条数据")
+            if count.count == 0:
+                need_reindex = True
+        except Exception as e:
+            logger.error(f"检查数据失败: {e}")
+            need_reindex = True
+    
+    if need_reindex:
         from qdrant_client.models import Distance, VectorParams, PointStruct
         import hashlib
         
+        # 如果集合不存在则创建
+        if COLLECTION_NAME not in collection_names:
+            vector_size = int(model.get_sentence_embedding_dimension())
+            logger.info(f"向量维度: {vector_size}")
+            client.create_collection(
+                collection_name=COLLECTION_NAME,
+                vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE)
+            )
+        
+        # 删除旧集合重新创建
+        try:
+            client.delete_collection(collection_name=COLLECTION_NAME)
+            logger.info("已删除旧集合")
+        except:
+            pass
+        
         vector_size = int(model.get_sentence_embedding_dimension())
-        logger.info(f"向量维度: {vector_size}")
         client.create_collection(
             collection_name=COLLECTION_NAME,
             vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE)
@@ -63,6 +98,10 @@ def ensure_indexed():
         
         resumes = load_resumes()
         logger.info(f"加载了 {len(resumes)} 份简历")
+        
+        if not resumes:
+            logger.warning("没有简历可索引")
+            return
         
         points = []
         for resume in resumes:
@@ -104,7 +143,13 @@ def seek():
         logger.info("索引检查完成")
         
         model = get_model()
-        client = get_client()
+        
+        # 每次搜索创建新连接，避免锁定问题
+        try:
+            client = QdrantClient(path=STORAGE_PATH)
+        except Exception as e:
+            logger.error(f"连接Qdrant失败: {e}")
+            return jsonify({"success": False, "message": f"数据库连接失败: {e}"})
         
         query_embedding = model.encode(query)
         logger.info("生成查询向量完成")
