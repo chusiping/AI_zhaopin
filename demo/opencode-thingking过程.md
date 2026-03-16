@@ -2,165 +2,7 @@
 
 **Session ID:** ses_30a340007ffeFSsmMZE7cbWwV3
 **Created:** 2026/3/16 16:38:33
-**Updated:** 2026/3/16 18:28:11
-
----
-
-## Assistant (Build · minimax-m2.5-free · 5.7s)
-
-_Thinking:_
-
-用户想要一个最简单的文本到embedding到向量数据库到搜索结果的演示项目，用于了解整个工作流程和原理。需要放到DEMO文件夹中。
-
-我需要创建一个简单的演示项目，包含：
-1. 文本 embedding 生成
-2. 向量数据库存储
-3. 搜索功能
-
-让我先检查当前目录结构，然后设计一个最简单的演示。
-
-**Tool: glob**
-
-**Input:**
-```json
-{
-  "pattern": "**/*"
-}
-```
-
-**Output:**
-```
-E:\git_15home\opencode\dawn_文档\综合语义分析最强（推荐）.md
-E:\git_15home\opencode\dawn_文档\.git\HEAD
-E:\git_15home\opencode\dawn_文档\.git\config
-E:\git_15home\opencode\dawn_文档\.git\info\exclude
-E:\git_15home\opencode\dawn_文档\.git\hooks\update.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\push-to-checkout.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\prepare-commit-msg.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\pre-receive.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\pre-rebase.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\pre-push.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\pre-merge-commit.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\pre-commit.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\pre-applypatch.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\post-update.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\fsmonitor-watchman.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\commit-msg.sample
-E:\git_15home\opencode\dawn_文档\.git\hooks\applypatch-msg.sample
-E:\git_15home\opencode\dawn_文档\.git\description
-E:\git_15home\opencode\dawn_文档\SL sample1.zip
-E:\git_15home\opencode\dawn_文档\GM consultancy agreement for HRBP 202603.docx
-```
-
----
-
-## Assistant (Build · minimax-m2.5-free · 3.2s)
-
-_Thinking:_
-
-让我创建一个最简单的演示项目，包含：
-1. 使用 sentence-transformers 生成 embedding
-2. 使用 FAISS 或简单的 numpy 作为向量数据库
-3. 搜索功能
-
-我会创建一个简洁的Python演示项目。
-
-**Tool: bash**
-
-**Input:**
-```json
-{
-  "command": "mkdir -p \"E:/git_15home/opencode/dawn_文档/DEMO\"",
-  "description": "Create DEMO folder"
-}
-```
-
----
-
-## Assistant (Build · minimax-m2.5-free · 28.8s)
-
-_Thinking:_
-
-现在创建演示文件。我会创建一个简单的Python项目，包含：
-1. main.py - 主程序
-2. requirements.txt - 依赖
-3. README.md - 说明文档
-
-**Tool: write**
-
-**Input:**
-```json
-{
-  "content": "\"\"\"\n向量数据库演示 - 最简单的文本→Embedding→向量数据库→搜索流程\n\"\"\"\nimport numpy as np\nfrom sentence_transformers import SentenceTransformer\nimport json\n\n# ========== 1. 模拟向量数据库 (使用简单的Python列表) ==========\nclass SimpleVectorDB:\n    def __init__(self):\n        self.documents = []  # 存储原始文本\n        self.embeddings = []  # 存储向量\n    \n    def add(self, text: str, embedding: np.ndarray):\n        \"\"\"添加文档到数据库\"\"\"\n        self.documents.append(text)\n        self.embeddings.append(embedding)\n    \n    def search(self, query_embedding: np.ndarray, top_k: int = 3):\n        \"\"\"向量相似度搜索 - 使用余弦相似度\"\"\"\n        # 计算余弦相似度\n        similarities = []\n        for emb in self.embeddings:\n            # 余弦相似度 = cos(θ) = (A·B) / (||A|| × ||B||)\n            sim = np.dot(query_embedding, emb) / (\n                np.linalg.norm(query_embedding) * np.linalg.norm(emb)\n            )\n            similarities.append(sim)\n        \n        # 获取top_k最相似的索引\n        top_indices = np.argsort(similarities)[-top_k:][::-1]\n        \n        # 返回结果\n        results = []\n        for idx in top_indices:\n            results.append({\n                \"text\": self.documents[idx],\n                \"similarity\": float(similarities[idx])\n            })\n        return results\n\n\n# ========== 2. 主流程演示 ==========\ndef main():\n    print(\"=\" * 60)\n    print(\"向量数据库演示 - 文本 → Embedding → 向量搜索\")\n    print(\"=\" * 60)\n    \n    # Step 1: 加载Embedding模型\n    print(\"\\n[Step 1] 加载Embedding模型...\")\n    model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')\n    print(f\"模型维度: {model.get_sentence_embedding_dimension()}\")\n    \n    # Step 2: 准备文档库\n    print(\"\\n[Step 2] 准备文档库...\")\n    documents = [\n        \"人工智能是研究、开发用于模拟、延伸和扩展人的智能的理论、方法、技术及应用系统的一门新的技术科学。\",\n        \"机器学习是人工智能的一个分支，专门研究计算机怎样模拟或实现人类的学习行为。\",\n        \"深度学习是机器学习的分支，是一种以人工神经网络为架构，对数据进行表征学习的算法。\",\n        \"Python是一种广泛使用的高级编程语言，支持多种编程范式。\",\n        \"Java是一种面向对象的编程语言，具有一次编写多处运行的特点。\",\n        \"今天天气很好，阳光明媚，适合出去游玩。\",\n        \"我喜欢吃苹果，苹果是一种营养丰富的水果。\",\n        \"中国的首都是北京，北京是中国的政治文化中心。\",\n    ]\n    for doc in documents:\n        print(f\"  - {doc[:30]}...\")\n    \n    # Step 3: 生成Embedding并存储\n    print(\"\\n[Step 3] 生成Embedding并存储到向量数据库...\")\n    db = SimpleVectorDB()\n    embeddings = model.encode(documents)\n    \n    for doc, emb in zip(documents, embeddings):\n        db.add(doc, emb)\n        print(f\"  ✓ 已存储: {doc[:20]}... (向量维度: {len(emb)})\")\n    \n    # Step 4: 执行搜索\n    print(\"\\n[Step 4] 执行向量搜索...\")\n    query = \"学习编程应该选什么语言？\"\n    print(f\"查询: {query}\")\n    \n    # 将查询转换为向量\n    query_embedding = model.encode([query])[0]\n    \n    # 搜索相似文档\n    results = db.search(query_embedding, top_k=3)\n    \n    # 输出结果\n    print(\"\\n\" + \"=\" * 60)\n    print(\"搜索结果 (按相似度排序):\")\n    print(\"=\" * 60)\n    for i, result in enumerate(results, 1):\n        print(f\"\\n{i}. 相似度: {result['similarity']:.4f}\")\n        print(f\"   内容: {result['text']}\")\n    \n    # 工作流程图示\n    print(\"\\n\" + \"=\" * 60)\n    print(\"工作流程原理:\")\n    print(\"=\" * 60)\n    print(\"\"\"\n    1. 文本预处理 → 分词、清洗\n           ↓\n    2. Embedding模型 → 将文本转换为高维向量(384维)\n           ↓\n    3. 向量数据库 → 存储向量 + 原始文本\n           ↓\n    4. 搜索时 → 将查询转为向量 → 计算余弦相似度 → 返回top_k结果\n    \"\"\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
-  "filePath": "E:/git_15home/opencode/dawn_文档/DEMO/main.py"
-}
-```
-
-**Output:**
-```
-Wrote file successfully.
-
-LSP errors detected in this file, please fix:
-<diagnostics file="E:/git_15home/opencode/dawn_文档/DEMO/main.py">
-ERROR [5:6] Import "sentence_transformers" could not be resolved
-</diagnostics>
-```
-
----
-
-## Assistant (Build · minimax-m2.5-free · 3.9s)
-
-_Thinking:_
-
-没关系，缺少依赖是正常的，继续创建其他文件。
-
-**Tool: write**
-
-**Input:**
-```json
-{
-  "content": "# 向量数据库演示项目依赖\n\n# Embedding模型\nsentence-transformers>=2.2.0\n\n# 数值计算\nnumpy>=1.21.0\n",
-  "filePath": "E:/git_15home/opencode/dawn_文档/DEMO/requirements.txt"
-}
-```
-
-**Output:**
-```
-Wrote file successfully.
-
-LSP errors detected in other files:
-<diagnostics file="E:\git_15home\opencode\dawn_文档\demo\main.py">
-ERROR [5:6] Import "sentence_transformers" could not be resolved
-</diagnostics>
-```
-
----
-
-## Assistant (Build · minimax-m2.5-free · 9.0s)
-
-_Thinking:_
-
-继续创建README文件。
-
-**Tool: write**
-
-**Input:**
-```json
-{
-  "content": "# 向量数据库演示项目\n\n## 概述\n\n这是一个最简单的 **文本 → Embedding → 向量数据库 → 搜索** 工作流程演示。\n\n## 工作原理\n\n```\n用户查询 \"学习编程应该选什么语言？\"\n        ↓\n[1] Embedding模型 → 转换为384维向量\n        ↓\n[2] 向量数据库 → 计算余弦相似度\n        ↓\n[3] 返回最相似的Top-K文档\n```\n\n## 核心概念\n\n### 1. Embedding (词向量)\n- 将文本转换为高维数值向量\n- 语义相似的文本，向量距离也更近\n- 本项目使用 `paraphrase-multilingual-MiniLM-L12-v2` 模型\n\n### 2. 向量数据库\n- 存储文本对应的向量\n- 支持高效的相似度搜索\n- 常用方案: FAISS、Milvus、Pinecone、Chroma等\n\n### 3. 相似度计算\n- 使用**余弦相似度** (Cosine Similarity)\n- 公式: cos(θ) = (A·B) / (||A|| × ||B||)\n- 值范围: -1 到 1，越接近1表示越相似\n\n## 运行\n\n```bash\n# 安装依赖\npip install -r requirements.txt\n\n# 运行演示\npython main.py\n```\n\n## 文件结构\n\n```\nDEMO/\n├── main.py          # 主程序 (完整的演示流程)\n├── requirements.txt # 依赖\n└── README.md        # 说明文档\n```\n",
-  "filePath": "E:/git_15home/opencode/dawn_文档/DEMO/README.md"
-}
-```
-
-**Output:**
-```
-Wrote file successfully.
-
-LSP errors detected in other files:
-<diagnostics file="E:\git_15home\opencode\dawn_文档\demo\main.py">
-ERROR [5:6] Import "sentence_transformers" could not be resolved
-</diagnostics>
-```
+**Updated:** 2026/3/16 18:33:43
 
 ---
 
@@ -3869,6 +3711,462 @@ INFO:api.seek:集合中已有 count=0 条数据
 - 所以你现在搜索能看到结果了
 
 问题可能是之前第一次运行时索引步骤有bug，现在已经修复了。
+
+---
+
+## User
+
+给我讲一讲你这个程序从运行开始到做出结果的每一个功能和逻辑
+
+---
+
+## Assistant (Plan · minimax-m2.5-free · 15.0s)
+
+_Thinking:_
+
+用户想让我讲解整个程序从运行到输出结果的每一个功能和逻辑。这是一个教育性的问题，不需要修改任何文件，我只需要解释代码的工作流程。
+
+让我先读取相关文件来总结整个流程。
+
+好的，让我讲解整个程序的运行流程：
+
+**Tool: read**
+
+**Input:**
+```json
+{
+  "filePath": "E:/git_15home/opencode/dawn_文档/demo/app.py"
+}
+```
+
+**Output:**
+```
+<path>E:/git_15home/opencode/dawn_文档/demo/app.py</path>
+<type>file</type>
+<content>1: """
+2: Flask主程序 - 简历搜索系统
+3: """
+4: from flask import Flask, render_template
+5: 
+6: app = Flask(__name__, template_folder='template')
+7: 
+8: from api.seek import seek_bp
+9: app.register_blueprint(seek_bp)
+10: 
+11: @app.route('/')
+12: def index():
+13:     return render_template('seek.html')
+14: 
+15: if __name__ == "__main__":
+16:     app.run(debug=True, port=5000)
+
+(End of file - total 16 lines)
+</content>
+```
+
+---
+
+## Assistant (Plan · minimax-m2.5-free · 3.1s)
+
+_Thinking:_
+
+让我读取seek.py来完整了解整个流程。
+
+**Tool: read**
+
+**Input:**
+```json
+{
+  "filePath": "E:/git_15home/opencode/dawn_文档/demo/api/seek.py"
+}
+```
+
+**Output:**
+```
+<path>E:/git_15home/opencode/dawn_文档/demo/api/seek.py</path>
+<type>file</type>
+<content>1: """
+2: 简历搜索API
+3: """
+4: import os
+5: import sys
+6: import logging
+7: import numpy as np
+8: from flask import Blueprint, request, jsonify
+9: from sentence_transformers import SentenceTransformer
+10: from qdrant_client import QdrantClient
+11: 
+12: logging.basicConfig(level=logging.INFO)
+13: logger = logging.getLogger(__name__)
+14: 
+15: sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+16: from data import load_resumes
+17: 
+18: seek_bp = Blueprint('seek', __name__)
+19: 
+20: MODEL_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "model", "BAAI", "bge-m3")
+21: STORAGE_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "storage", "qdrant")
+22: COLLECTION_NAME = "resumes"
+23: 
+24: _model = None
+25: _client = None
+26: 
+27: 
+28: def get_model():
+29:     global _model
+30:     if _model is None:
+31:         _model = SentenceTransformer(MODEL_PATH)
+32:     return _model
+33: 
+34: 
+35: def get_client():
+36:     global _client
+37:     if _client is None:
+38:         _client = QdrantClient(path=STORAGE_PATH)
+39:     return _client
+40: 
+41: 
+42: def ensure_indexed():
+43:     """确保简历已索引"""
+44:     logger.info("开始检查索引...")
+45:     model = get_model()
+46:     
+47:     try:
+48:         client = QdrantClient(path=STORAGE_PATH)
+49:     except Exception as e:
+50:         logger.error(f"连接Qdrant失败: {e}")
+51:         return
+52:     
+53:     collections = client.get_collections()
+54:     collection_names = [c.name for c in collections.collections]
+55:     logger.info(f"已有集合: {collection_names}")
+56:     
+57:     need_reindex = False
+58:     
+59:     if COLLECTION_NAME not in collection_names:
+60:         logger.info(f"创建集合: {COLLECTION_NAME}")
+61:         need_reindex = True
+62:     else:
+63:         logger.info("集合已存在，检查数据...")
+64:         try:
+65:             count = client.count(collection_name=COLLECTION_NAME)
+66:             logger.info(f"集合中已有 {count} 条数据")
+67:             if count.count == 0:
+68:                 need_reindex = True
+69:         except Exception as e:
+70:             logger.error(f"检查数据失败: {e}")
+71:             need_reindex = True
+72:     
+73:     if need_reindex:
+74:         from qdrant_client.models import Distance, VectorParams, PointStruct
+75:         import hashlib
+76:         
+77:         # 如果集合不存在则创建
+78:         if COLLECTION_NAME not in collection_names:
+79:             vector_size = int(model.get_sentence_embedding_dimension())
+80:             logger.info(f"向量维度: {vector_size}")
+81:             client.create_collection(
+82:                 collection_name=COLLECTION_NAME,
+83:                 vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE)
+84:             )
+85:         
+86:         # 删除旧集合重新创建
+87:         try:
+88:             client.delete_collection(collection_name=COLLECTION_NAME)
+89:             logger.info("已删除旧集合")
+90:         except:
+91:             pass
+92:         
+93:         vector_size = int(model.get_sentence_embedding_dimension())
+94:         client.create_collection(
+95:             collection_name=COLLECTION_NAME,
+96:             vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE)
+97:         )
+98:         
+99:         resumes = load_resumes()
+100:         logger.info(f"加载了 {len(resumes)} 份简历")
+101:         
+102:         if not resumes:
+103:             logger.warning("没有简历可索引")
+104:             return
+105:         
+106:         points = []
+107:         for resume in resumes:
+108:             logger.info(f"处理简历: {resume['filename']}")
+109:             embedding = model.encode(resume["content"])
+110:             point_id = hashlib.md5(resume["id"].encode()).hexdigest()
+111:             points.append(PointStruct(
+112:                 id=point_id,
+113:                 vector=embedding.tolist(),
+114:                 payload={
+115:                     "id": resume["id"],
+116:                     "filename": resume["filename"],
+117:                     "content": resume["content"]
+118:                 }
+119:             ))
+120:         
+121:         if points:
+122:             client.upsert(collection_name=COLLECTION_NAME, points=points)
+123:         logger.info(f"已索引 {len(resumes)} 份简历")
+124: 
+125: 
+126: @seek_bp.route('/api/seek', methods=['GET', 'POST'])
+127: def seek():
+128:     """简历搜索接口"""
+129:     query = ""
+130:     
+131:     if request.method == 'GET':
+132:         query = request.args.get('q', '')
+133:     else:
+134:         data = request.get_json()
+135:         query = data.get('q', '') if data else ''
+136:     
+137:     if not query:
+138:         return jsonify({"success": False, "message": "请输入搜索关键词"})
+139:     
+140:     try:
+141:         logger.info(f"收到搜索请求: {query}")
+142:         ensure_indexed()
+143:         logger.info("索引检查完成")
+144:         
+145:         model = get_model()
+146:         
+147:         # 每次搜索创建新连接，避免锁定问题
+148:         try:
+149:             client = QdrantClient(path=STORAGE_PATH)
+150:         except Exception as e:
+151:             logger.error(f"连接Qdrant失败: {e}")
+152:             return jsonify({"success": False, "message": f"数据库连接失败: {e}"})
+153:         
+154:         query_embedding = model.encode(query)
+155:         logger.info("生成查询向量完成")
+156:         
+157:         result_obj = client.query_points(
+158:             collection_name=COLLECTION_NAME,
+159:             query=query_embedding.tolist(),
+160:             limit=10
+161:         )
+162:         logger.info(f"查询结果: {result_obj}")
+163:         
+164:         if result_obj is None or result_obj.points is None:
+165:             logger.error("搜索结果为空")
+166:             return jsonify({"success": False, "message": "搜索结果为空"})
+167:         
+168:         results = result_obj.points
+169:         logger.info(f"搜索完成，找到 {len(results)} 条结果")
+170:         
+171:         resumes = []
+172:         for r in results:
+173:             if r.payload:
+174:                 content = r.payload.get("content", "")
+175:             else:
+176:                 content = ""
+177:             resumes.append({
+178:                 "filename": r.payload.get("filename", "") if r.payload else "",
+179:                 "score": round(r.score, 4) if r.score else 0,
+180:                 "content": content[:500] + "..." if len(content) > 500 else content
+181:             })
+182:         
+183:         return jsonify({
+184:             "success": True,
+185:             "query": query,
+186:             "count": len(resumes),
+187:             "results": resumes
+188:         })
+189:     
+190:     except Exception as e:
+191:         logger.error(f"搜索出错: {str(e)}")
+192:         import traceback
+193:         logger.error(traceback.format_exc())
+194:         return jsonify({"success": False, "message": str(e)})
+
+(End of file - total 194 lines)
+</content>
+```
+
+---
+
+## Assistant (Plan · minimax-m2.5-free · 7.8s)
+
+_Thinking:_
+
+现在让我读取data.py和前端页面来完整了解整个流程。
+
+**Tool: read**
+
+**Input:**
+```json
+{
+  "filePath": "E:/git_15home/opencode/dawn_文档/demo/data.py"
+}
+```
+
+**Output:**
+```
+<path>E:/git_15home/opencode/dawn_文档/demo/data.py</path>
+<type>file</type>
+<content>1: """
+2: 简历数据处理模块
+3: """
+4: import os
+5: from docx import Document
+6: from typing import List, Dict
+7: 
+8: RESUME_DIR = os.path.join(os.path.dirname(__file__), "简历")
+9: 
+10: 
+11: def read_docx(file_path: str) -> str:
+12:     """读取docx文件内容"""
+13:     doc = Document(file_path)
+14:     paragraphs = [para.text for para in doc.paragraphs if para.text.strip()]
+15:     return "\n".join(paragraphs)
+16: 
+17: 
+18: def load_resumes() -> List[Dict[str, str]]:
+19:     """加载所有简历文件"""
+20:     resumes = []
+21:     
+22:     if not os.path.exists(RESUME_DIR):
+23:         print(f"警告: 简历目录不存在: {RESUME_DIR}")
+24:         return resumes
+25:     
+26:     for filename in os.listdir(RESUME_DIR):
+27:         if filename.endswith(".docx"):
+28:             file_path = os.path.join(RESUME_DIR, filename)
+29:             try:
+30:                 content = read_docx(file_path)
+31:                 resumes.append({
+32:                     "id": filename,
+33:                     "filename": filename,
+34:                     "content": content
+35:                 })
+36:                 print(f"已加载: {filename}")
+37:             except Exception as e:
+38:                 print(f"读取失败 {filename}: {e}")
+39:     
+40:     return resumes
+41: 
+42: 
+43: if __name__ == "__main__":
+44:     resumes = load_resumes()
+45:     print(f"\n共加载 {len(resumes)} 份简历")
+46:     for r in resumes:
+47:         print(f"- {r['filename']}: {len(r['content'])} 字符")
+
+(End of file - total 47 lines)
+</content>
+```
+
+---
+
+## Assistant (Plan · minimax-m2.5-free · 15.3s)
+
+_Thinking:_
+
+好的，现在我可以完整讲解整个流程了。
+
+## 程序完整流程讲解
+
+### 一、启动阶段
+
+```
+双击 start.bat
+    ↓
+运行 python app.py
+    ↓
+Flask 启动，监听 5000 端口
+    ↓
+自动打开浏览器访问 http://localhost:5000
+```
+
+### 二、首次搜索时的完整流程
+
+```
+用户在搜索框输入 "人力资源经理"
+    ↓
+前端 seek.html 发送 POST 请求到 /api/seek
+    ↓
+==========================================
+【后端处理】api/seek.py
+==========================================
+1. ensure_indexed() - 检查并索引简历
+   ├── 连接 Qdrant 向量数据库
+   ├── 检查集合是否存在
+   ├── 如果集合为空 → 重新索引
+   │   ├── load_resumes() 读取简历文件夹
+   │   │   └── 遍历 "简历" 文件夹
+   │   │   └── 用 python-docx 读取 docx 文件
+   │   │   └── 返回文本内容
+   │   │
+   │   ├── BGE-M3 模型生成向量
+   │   │   └── model.encode(简历内容)
+   │   │   └── 输出 1024 维向量
+   │   │
+   │   └── 存入 Qdrant 向量数据库
+   │       └── PointStruct(id, vector, payload)
+   │       └── client.upsert() 批量写入
+   │
+   └── 返回索引完成
+    ↓
+2. 获取查询向量
+   ├── model.encode("人力资源经理")
+   └── 生成 1024 维向量
+    ↓
+3. 向量相似度搜索
+   ├── client.query_points()
+   ├── 输入：查询向量
+   ├── 计算：余弦相似度
+   └── 输出：Top-K 最相似的简历
+    ↓
+4. 构建返回结果
+   ├── 遍历搜索结果
+   ├── 提取 filename, score, content
+   └── 返回 JSON 给前端
+    ↓
+==========================================
+【前端处理】seek.html
+==========================================
+接收 JSON 数据
+    ↓
+解析 results 数组
+    ↓
+动态生成 HTML 表格
+    ↓
+显示在页面上
+```
+
+### 三、核心技术点
+
+| 步骤 | 技术 | 说明 |
+|------|------|------|
+| 读取简历 | python-docx | 解析 Word 文档 |
+| 生成向量 | BGE-M3 模型 | 文本→1024维向量 |
+| 存储向量 | Qdrant | 本地向量数据库 |
+| 相似度计算 | 余弦相似度 | `cos(θ) = A·B/(\|\|A\|\|×\|\|B\|\|)` |
+| Web框架 | Flask | 提供 API 接口 |
+| 前端 | HTML+JS | 搜索框+表格展示 |
+
+### 四、数据流向图
+
+```
+简历文件夹 (.docx)
+      ↓ python-docx
+文本内容
+      ↓ BGE-M3 Embedding
+1024维向量
+      ↓ Qdrant upsert
+向量数据库存储
+
+用户查询 "HRBP"
+      ↓ BGE-M3 Embedding  
+查询向量
+      ↓ Qdrant query_points
+相似度计算 → 排序
+      ↓
+返回 Top-K 结果 → 前端表格展示
+```
+
+简单说就是：**文本→向量→存库→搜素→比对→返回**
 
 ---
 
