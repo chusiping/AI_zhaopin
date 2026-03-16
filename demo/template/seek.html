@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简历智能搜索系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        .search-box {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+        .search-box input {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        .search-box input:focus {
+            border-color: #667eea;
+        }
+        .search-box button {
+            width: 100%;
+            margin-top: 15px;
+            padding: 15px;
+            font-size: 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .search-box button:hover {
+            transform: translateY(-2px);
+        }
+        .search-box button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .results {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .results h2 {
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .results-table th,
+        .results-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        .results-table th {
+            background: #f8f9fa;
+            color: #333;
+            font-weight: bold;
+        }
+        .results-table tr:hover {
+            background: #f8f9fa;
+        }
+        .score {
+            color: #667eea;
+            font-weight: bold;
+        }
+        .no-results {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>简历智能搜索系统</h1>
+            <p>基于向量数据库的智能简历匹配</p>
+        </div>
+        
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="输入岗位需求，如：招聘HRBP经理" />
+            <button id="searchBtn" onclick="doSearch()">搜索</button>
+        </div>
+        
+        <div class="results" id="resultsContainer" style="display: none;">
+            <h2>搜索结果 <span id="resultCount"></span></h2>
+            <table class="results-table">
+                <thead>
+                    <tr>
+                        <th>序号</th>
+                        <th>简历文件</th>
+                        <th>匹配度</th>
+                        <th>简历内容</th>
+                    </tr>
+                </thead>
+                <tbody id="resultsBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        async function doSearch() {
+            const input = document.getElementById('searchInput');
+            const query = input.value.trim();
+            
+            if (!query) {
+                alert('请输入搜索关键词');
+                return;
+            }
+            
+            const btn = document.getElementById('searchBtn');
+            const container = document.getElementById('resultsContainer');
+            const tbody = document.getElementById('resultsBody');
+            
+            btn.disabled = true;
+            btn.textContent = '搜索中...';
+            container.style.display = 'block';
+            tbody.innerHTML = '<tr><td colspan="4" class="loading">正在搜索...</td></tr>';
+            
+            try {
+                const response = await fetch('/api/seek', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({q: query})
+                });
+                
+                const data = await response.json();
+                
+                if (!data.success) {
+                    tbody.innerHTML = `<tr><td colspan="4" class="error">${data.message}</td></tr>`;
+                    return;
+                }
+                
+                document.getElementById('resultCount').textContent = `(${data.count}条)`;
+                
+                if (data.results.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="no-results">未找到匹配的简历</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = data.results.map((r, i) => `
+                    <tr>
+                        <td>${i + 1}</td>
+                        <td>${r.filename}</td>
+                        <td class="score">${(r.score * 100).toFixed(1)}%</td>
+                        <td>${r.content}</td>
+                    </tr>
+                `).join('');
+                
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="4" class="error">搜索失败: ${e.message}</td></tr>`;
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '搜索';
+            }
+        }
+        
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                doSearch();
+            }
+        });
+    </script>
+</body>
+</html>
