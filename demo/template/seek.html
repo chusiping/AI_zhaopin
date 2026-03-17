@@ -139,6 +139,63 @@
             border-radius: 5px;
             margin-bottom: 20px;
         }
+        .btn-score {
+            padding: 6px 12px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .btn-score:hover {
+            background: #218838;
+        }
+        .btn-score:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .score-section {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .score-section h2 {
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #28a745;
+        }
+        .score-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .score-table th,
+        .score-table td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #eee;
+        }
+        .score-table th {
+            background: #f8f9fa;
+            color: #333;
+            font-weight: bold;
+        }
+        .score-table .score-value {
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .score-table .score-5 { color: #28a745; }
+        .score-table .score-4 { color: #20c997; }
+        .score-table .score-3 { color: #ffc107; }
+        .score-table .score-2 { color: #fd7e14; }
+        .score-table .score-1 { color: #dc3545; }
+        .score-reason {
+            text-align: left;
+            max-width: 300px;
+        }
     </style>
 </head>
 <body>
@@ -168,9 +225,29 @@
                         <th>简历文件</th>
                         <th>匹配度</th>
                         <th>简历内容</th>
+                        <th>操作</th>
                     </tr>
                 </thead>
                 <tbody id="resultsBody">
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="score-section" id="scoreSection" style="display: none;">
+            <h2>候选人评分</h2>
+            <table class="score-table" id="scoreTable">
+                <thead>
+                    <tr>
+                        <th>简历文件</th>
+                        <th>岗位匹配</th>
+                        <th>经验相关</th>
+                        <th>技能匹配</th>
+                        <th>教育背景</th>
+                        <th>综合评分</th>
+                        <th>评价理由</th>
+                    </tr>
+                </thead>
+                <tbody id="scoreBody">
                 </tbody>
             </table>
         </div>
@@ -205,16 +282,20 @@
                 const data = await response.json();
                 
                 if (!data.success) {
-                    tbody.innerHTML = `<tr><td colspan="4" class="error">${data.message}</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="5" class="error">${data.message}</td></tr>`;
                     return;
                 }
                 
                 document.getElementById('resultCount').textContent = `(${data.count}条)`;
                 
                 if (data.results.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="no-results">未找到匹配的简历</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="5" class="no-results">未找到匹配的简历</td></tr>';
                     return;
                 }
+                
+                // 存储搜索结果供评分使用
+                window.searchResults = data.results;
+                window.searchQuery = query;
                 
                 tbody.innerHTML = data.results.map((r, i) => `
                     <tr>
@@ -222,14 +303,72 @@
                         <td>${r.filename}</td>
                         <td class="score">${(r.score * 100).toFixed(1)}%</td>
                         <td>${r.content}</td>
+                        <td><button class="btn-score" onclick="scoreResume(${i})" id="scoreBtn${i}">评分</button></td>
                     </tr>
                 `).join('');
                 
             } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="4" class="error">搜索失败: ${e.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" class="error">搜索失败: ${e.message}</td></tr>`;
             } finally {
                 btn.disabled = false;
                 btn.textContent = '搜索';
+            }
+        }
+        
+        async function scoreResume(index) {
+            const result = window.searchResults[index];
+            if (!result) return;
+            
+            const btn = document.getElementById(`scoreBtn${index}`);
+            btn.disabled = true;
+            btn.textContent = '评分中...';
+            
+            try {
+                const response = await fetch('/api/score', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        filename: result.filename,
+                        content: result.content,
+                        query: window.searchQuery
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (!data.success) {
+                    alert('评分失败: ' + data.message);
+                    btn.disabled = false;
+                    btn.textContent = '评分';
+                    return;
+                }
+                
+                // 显示评分结果
+                const scoreSection = document.getElementById('scoreSection');
+                const scoreBody = document.getElementById('scoreBody');
+                
+                const s = data.score;
+                const scoreClass = (score) => `score-${Math.round(score)}`;
+                
+                scoreBody.innerHTML += `
+                    <tr>
+                        <td>${data.filename}</td>
+                        <td class="score-value ${scoreClass(s.job_match)}">${s.job_match}</td>
+                        <td class="score-value ${scoreClass(s.experience)}">${s.experience}</td>
+                        <td class="score-value ${scoreClass(s.skills)}">${s.skills}</td>
+                        <td class="score-value ${scoreClass(s.education)}">${s.education}</td>
+                        <td class="score-value ${scoreClass(s.overall)}">${s.overall}</td>
+                        <td class="score-reason">${data.reason}</td>
+                    </tr>
+                `;
+                
+                scoreSection.style.display = 'block';
+                btn.textContent = '已评分';
+                
+            } catch (e) {
+                alert('评分失败: ' + e.message);
+                btn.disabled = false;
+                btn.textContent = '评分';
             }
         }
         
