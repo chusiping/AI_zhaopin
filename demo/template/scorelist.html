@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>评分记录 - HR智能招聘系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .header {
+            background: rgba(255,255,255,0.95);
+            padding: 15px 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .logo {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .nav {
+            display: flex;
+            gap: 20px;
+        }
+        .nav a {
+            text-decoration: none;
+            color: #333;
+            padding: 10px 20px;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        .nav a:hover, .nav a.active {
+            background: #667eea;
+            color: white;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .search-box {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+        }
+        .search-box input {
+            width: 70%;
+            padding: 12px 20px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            outline: none;
+        }
+        .search-box input:focus {
+            border-color: #667eea;
+        }
+        .search-box button {
+            padding: 12px 30px;
+            font-size: 16px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .search-box button:hover {
+            background: #5568d3;
+        }
+        .results {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .results h2 {
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .results-table th,
+        .results-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+            vertical-align: top;
+        }
+        .results-table th {
+            background: #f8f9fa;
+            color: #333;
+            font-weight: bold;
+        }
+        .results-table tr:hover {
+            background: #f8f9fa;
+        }
+        .score-tag {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .score-5 { background: #d4edda; color: #155724; }
+        .score-4 { background: #cce5ff; color: #004085; }
+        .score-3 { background: #fff3cd; color: #856404; }
+        .score-2 { background: #f8d7da; color: #721c24; }
+        .score-1 { background: #f5c6cb; color: #721c24; }
+        .no-results {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+        .reason-text {
+            max-width: 300px;
+            font-size: 13px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">HR智能招聘系统</div>
+        <div class="nav">
+            <a href="/">首页</a>
+            <a href="/seek">简历搜索</a>
+            <a href="/scorelist" class="active">评分记录</a>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="搜索姓名、简历文件名、评价内容..." />
+            <button onclick="doSearch()">搜索</button>
+        </div>
+        
+        <div class="results">
+            <h2>评分记录 <span id="resultCount"></span></h2>
+            <table class="results-table">
+                <thead>
+                    <tr>
+                        <th>序号</th>
+                        <th>简历文件</th>
+                        <th>姓名</th>
+                        <th>搜索关键词</th>
+                        <th>岗位匹配</th>
+                        <th>经验相关</th>
+                        <th>技能匹配</th>
+                        <th>教育背景</th>
+                        <th>综合评分</th>
+                        <th>评价理由</th>
+                        <th>评分时间</th>
+                    </tr>
+                </thead>
+                <tbody id="resultsBody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let allData = [];
+        
+        async function loadData() {
+            const tbody = document.getElementById('resultsBody');
+            tbody.innerHTML = '<tr><td colspan="11" class="loading">加载中...</td></tr>';
+            
+            try {
+                const response = await fetch('/api/scorelist');
+                const data = await response.json();
+                
+                if (!data.success) {
+                    tbody.innerHTML = `<tr><td colspan="11" class="no-results">${data.message}</td></tr>`;
+                    return;
+                }
+                
+                allData = data.results || [];
+                document.getElementById('resultCount').textContent = `(${allData.length}条)`;
+                renderTable(allData);
+                
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="11" class="no-results">加载失败: ${e.message}</td></tr>`;
+            }
+        }
+        
+        function renderTable(data) {
+            const tbody = document.getElementById('resultsBody');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="11" class="no-results">暂无评分记录</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = data.map((r, i) => {
+                const getScoreClass = (score) => `score-${Math.round(score)}`;
+                return `
+                    <tr>
+                        <td>${i + 1}</td>
+                        <td>${r.filename || '-'}</td>
+                        <td>${r.name || '-'}</td>
+                        <td>${r.query || '-'}</td>
+                        <td><span class="score-tag ${getScoreClass(r.job_match)}">${r.job_match}</span></td>
+                        <td><span class="score-tag ${getScoreClass(r.experience)}">${r.experience}</span></td>
+                        <td><span class="score-tag ${getScoreClass(r.skills)}">${r.skills}</span></td>
+                        <td><span class="score-tag ${getScoreClass(r.education)}">${r.education}</span></td>
+                        <td><span class="score-tag ${getScoreClass(r.overall)}">${r.overall}</span></td>
+                        <td class="reason-text">${r.reason || '-'}</td>
+                        <td>${r.created_at || '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        
+        async function doSearch() {
+            const input = document.getElementById('searchInput');
+            const keyword = input.value.trim();
+            
+            if (!keyword) {
+                renderTable(allData);
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/scorelist?keyword=' + encodeURIComponent(keyword));
+                const data = await response.json();
+                
+                if (data.success) {
+                    renderTable(data.results);
+                    document.getElementById('resultCount').textContent = `(${data.results.length}条)`;
+                }
+            } catch (e) {
+                alert('搜索失败: ' + e.message);
+            }
+        }
+        
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                doSearch();
+            }
+        });
+        
+        // 页面加载时获取数据
+        loadData();
+    </script>
+</body>
+</html>

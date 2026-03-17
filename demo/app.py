@@ -28,12 +28,28 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__, template_folder='template')
 
+# 注册蓝图
 from api.seek import seek_bp
-app.register_blueprint(seek_bp)
+from api.scorelist import scorelist_bp, init_db
 
+app.register_blueprint(seek_bp)
+app.register_blueprint(scorelist_bp)
+
+# 初始化数据库
+init_db()
+
+# 页面路由
 @app.route('/')
 def index():
+    return render_template('index.html')
+
+@app.route('/seek')
+def seek():
     return render_template('seek.html')
+
+@app.route('/scorelist')
+def scorelist():
+    return render_template('scorelist.html')
 
 if __name__ == "__main__":
     logger.info(f"========== 简历搜索系统启动 ==========")

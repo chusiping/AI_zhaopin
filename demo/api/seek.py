@@ -428,12 +428,28 @@ def score_resume():
         # 解析返回结果
         score_data = parse_glm_response(glm_response)
         
+        # 提取姓名（从文件名中）
+        name = ""
+        if filename:
+            import re
+            # 尝试从文件名中提取姓名
+            name_match = re.search(r'[-_](.+?)[-_]?(?:男|女|\\.docx)', filename)
+            if name_match:
+                name = name_match.group(1)
+        
         result = {
             "success": True,
             "filename": filename,
+            "name": name,
             "score": score_data.get("score", {}),
             "reason": score_data.get("reason", "")
         }
+        
+        # 保存到数据库
+        try:
+            save_score_to_db(filename, name, query, score_data.get("score", {}), score_data.get("reason", ""), content)
+        except Exception as db_err:
+            logger.warning(f"保存评分记录失败: {db_err}")
         
         logger.info(f"评分完成: {filename}")
         return jsonify(result)
@@ -443,3 +459,52 @@ def score_resume():
         import traceback
         logger.error(traceback.format_exc())
         return jsonify({"success": False, "message": str(e)})
+
+
+def save_score_to_db(filename, name, query, score, reason, content):
+    """保存评分到SQLite数据库"""
+    import sqlite3
+    import os
+    
+    DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "storage", "hr.db")
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS scores (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            filename TEXT NOT NULL,
+            name TEXT,
+            query TEXT,
+            job_match INTEGER,
+            experience INTEGER,
+            skills INTEGER,
+            education INTEGER,
+            overall REAL,
+            reason TEXT,
+            content TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+    
+    cursor.execute('''
+        INSERT INTO scores (filename, name, query, job_match, experience, skills, education, overall, reason, content)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (
+        filename,
+        name,
+        query,
+        score.get('job_match', 0),
+        score.get('experience', 0),
+        score.get('skills', 0),
+        score.get('education', 0),
+        score.get('overall', 0),
+        reason,
+        content[:500] if content else ''
+    ))
+    
+    conn.commit()
+    conn.close()
+    logger.info(f"评分记录已保存到数据库: {filename}")
