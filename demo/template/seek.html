@@ -71,6 +71,23 @@
             opacity: 0.6;
             cursor: not-allowed;
         }
+        .search-tips {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            font-size: 14px;
+            color: #666;
+        }
+        .search-tips strong {
+            color: #333;
+        }
+        .search-tips code {
+            background: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #d63384;
+        }
         .results {
             background: white;
             border-radius: 10px;
@@ -134,6 +151,12 @@
         <div class="search-box">
             <input type="text" id="searchInput" placeholder="输入岗位需求，如：招聘HRBP经理" />
             <button id="searchBtn" onclick="doSearch()">搜索</button>
+            <div class="search-tips">
+                <strong>搜索语法：</strong><br>
+                • 空格 = <code>AND</code>（所有关键字都满足，如：<code>总经理 助理</code>）<br>
+                • 逗号 = <code>OR</code>（任一关键字满足，如：<code>总经理, 副总裁</code>）<br>
+                • 组合使用：<code>总经理 助理, 董事长 秘书</code> 表示同时满足"总经理+助理"，或满足"董事长+秘书"
+            </div>
         </div>
         
         <div class="results" id="resultsContainer" style="display: none;">

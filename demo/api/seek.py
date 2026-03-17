@@ -125,7 +125,7 @@ def ensure_indexed():
 
 @seek_bp.route('/api/seek', methods=['GET', 'POST'])
 def seek():
-    """简历搜索接口"""
+    """简历搜索接口 - 支持多关键字AND/OR组合搜索"""
     query = ""
     
     if request.method == 'GET':
@@ -144,28 +144,43 @@ def seek():
         
         model = get_model()
         
-        # 每次搜索创建新连接，避免锁定问题
         try:
             client = QdrantClient(path=STORAGE_PATH)
         except Exception as e:
             logger.error(f"连接Qdrant失败: {e}")
             return jsonify({"success": False, "message": f"数据库连接失败: {e}"})
         
-        query_embedding = model.encode(query)
-        logger.info("生成查询向量完成")
+        # 解析搜索关键字
+        # 空格 = AND（所有条件都要满足）
+        # 逗号 = OR（满足任一即可）
+        query = query.strip()
         
-        result_obj = client.query_points(
-            collection_name=COLLECTION_NAME,
-            query=query_embedding.tolist(),
-            limit=10
-        )
-        logger.info(f"查询结果: {result_obj}")
+        # 先检查是否包含逗号（OR）
+        if ',' in query:
+            or_keywords = [k.strip() for k in query.split(',') if k.strip()]
+            and_keywords = []
+            for kw in or_keywords:
+                if ' ' in kw:
+                    and_keywords.extend([k.strip() for k in kw.split(' ') if k.strip()])
+            # OR模式：逗号分隔的关键词，任一匹配即可
+            logger.info(f"OR搜索模式，关键字: {or_keywords}")
+            results = search_or(client, model, or_keywords)
+        elif ' ' in query:
+            # AND模式：空格分隔的关键词，所有都匹配
+            and_keywords = [k.strip() for k in query.split(' ') if k.strip()]
+            logger.info(f"AND搜索模式，关键字: {and_keywords}")
+            results = search_and(client, model, and_keywords)
+        else:
+            # 普通搜索：单个关键词
+            logger.info(f"普通搜索模式，关键字: {query}")
+            query_embedding = model.encode(query)
+            result_obj = client.query_points(
+                collection_name=COLLECTION_NAME,
+                query=query_embedding.tolist(),
+                limit=10
+            )
+            results = result_obj.points if result_obj and result_obj.points else []
         
-        if result_obj is None or result_obj.points is None:
-            logger.error("搜索结果为空")
-            return jsonify({"success": False, "message": "搜索结果为空"})
-        
-        results = result_obj.points
         logger.info(f"搜索完成，找到 {len(results)} 条结果")
         
         resumes = []
@@ -192,3 +207,75 @@ def seek():
         import traceback
         logger.error(traceback.format_exc())
         return jsonify({"success": False, "message": str(e)})
+
+
+def search_or(client, model, keywords):
+    """OR搜索：任一关键字匹配即可"""
+    all_results = {}
+    
+    for keyword in keywords:
+        logger.info(f"OR搜索 - 关键字: {keyword}")
+        query_embedding = model.encode(keyword)
+        result_obj = client.query_points(
+            collection_name=COLLECTION_NAME,
+            query=query_embedding.tolist(),
+            limit=10
+        )
+        
+        if result_obj and result_obj.points:
+            for r in result_obj.points:
+                pid = r.id
+                if pid not in all_results:
+                    all_results[pid] = {"point": r, "match_count": 0, "total_score": 0}
+                all_results[pid]["match_count"] += 1
+                all_results[pid]["total_score"] += r.score if r.score else 0
+    
+    # 按匹配数量和总分排序
+    sorted_results = sorted(
+        all_results.values(),
+        key=lambda x: (x["match_count"], x["total_score"]),
+        reverse=True
+    )
+    
+    return [r["point"] for r in sorted_results[:10]]
+
+
+def search_and(client, model, keywords):
+    """AND搜索：所有关键字都必须匹配"""
+    keyword_results = []
+    
+    for keyword in keywords:
+        logger.info(f"AND搜索 - 关键字: {keyword}")
+        query_embedding = model.encode(keyword)
+        result_obj = client.query_points(
+            collection_name=COLLECTION_NAME,
+            query=query_embedding.tolist(),
+            limit=10
+        )
+        
+        if result_obj and result_obj.points:
+            keyword_results.append({r.id: r for r in result_obj.points})
+        else:
+            return []  # 任何关键字没结果则返回空
+    
+    if not keyword_results:
+        return []
+    
+    # 取所有结果的交集（id必须在所有关键字的结果中存在）
+    common_ids = set(keyword_results[0].keys())
+    for result in keyword_results[1:]:
+        common_ids &= set(result.keys())
+    
+    # 提取交集中的结果，并按平均得分排序
+    final_results = []
+    for pid in common_ids:
+        scores = [result[pid].score for result in keyword_results if pid in result]
+        avg_score = sum(scores) / len(scores) if scores else 0
+        point = keyword_results[0][pid]
+        # 创建一个新的结果对象，包含平均得分
+        final_results.append((point, avg_score))
+    
+    # 按平均得分排序
+    final_results.sort(key=lambda x: x[1], reverse=True)
+    
+    return [r[0] for r in final_results[:10]]
