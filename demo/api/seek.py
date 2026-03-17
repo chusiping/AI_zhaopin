@@ -5,15 +5,45 @@ import os
 import sys
 import logging
 import numpy as np
+import json
+import re
+import time
+from datetime import datetime
 from flask import Blueprint, request, jsonify
 from sentence_transformers import SentenceTransformer
 from qdrant_client import QdrantClient
 
-logging.basicConfig(level=logging.INFO)
+# 配置日志 - 写入到log目录
+LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "log")
+log_filename = datetime.now().strftime("%Y_%m_%d_%H%M%S") + ".log"
+log_filepath = os.path.join(LOG_DIR, log_filename)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler(log_filepath, encoding='utf-8'),
+        logging.StreamHandler(sys.stdout)
+    ]
+)
 logger = logging.getLogger(__name__)
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from data import load_resumes
+
+# 导入配置
+try:
+    from config import GLM_API_KEY
+except ImportError:
+    GLM_API_KEY = None
+
+# 导入GLM客户端
+try:
+    from zai import ZhipuAiClient
+    GLM_SDK_AVAILABLE = True
+except ImportError:
+    GLM_SDK_AVAILABLE = False
+    logger.warning("zai-sdk未安装，将使用备用方案")
 
 seek_bp = Blueprint('seek', __name__)
 
@@ -281,9 +311,70 @@ def search_and(client, model, keywords):
     return [r[0] for r in final_results[:10]]
 
 
+def call_glm(prompt, max_retries=3):
+    """调用GLM模型API - 使用官方SDK"""
+    if not GLM_API_KEY or GLM_API_KEY == "your-api-key-here":
+        raise Exception("请在config.py中配置GLM_API_KEY")
+    
+    if not GLM_SDK_AVAILABLE:
+        raise Exception("请先安装 zai-sdk: pip install zai-sdk")
+    
+    last_error = None
+    for attempt in range(max_retries):
+        try:
+            logger.info(f"调用GLM API (尝试 {attempt + 1}/{max_retries})")
+            
+            client = ZhipuAiClient(api_key=GLM_API_KEY)
+            response = client.chat.completions.create(
+                model="glm-4.6v",
+                messages=[
+                    {"role": "user", "content": prompt}
+                ]
+            )
+            
+            content = response.choices[0].message.content
+            return content
+            
+        except Exception as e:
+            last_error = str(e)
+            logger.warning(f"GLM API错误 (尝试 {attempt + 1}/{max_retries}): {e}")
+            
+            if attempt < max_retries - 1:
+                time.sleep(2)
+    
+    raise Exception(f"GLM API调用失败，已重试{max_retries}次: {last_error}")
+
+
+def parse_glm_response(response_text):
+    """解析GLM返回的JSON评分结果"""
+    try:
+        # 尝试直接解析JSON
+        return json.loads(response_text)
+    except:
+        # 如果直接解析失败，尝试提取JSON部分
+        json_match = re.search(r'\{[^{}]*\}', response_text, re.DOTALL)
+        if json_match:
+            try:
+                return json.loads(json_match.group())
+            except:
+                pass
+        
+        # 如果都失败，返回默认评分
+        return {
+            "score": {
+                "job_match": 3,
+                "experience": 3,
+                "skills": 3,
+                "education": 3,
+                "overall": 3
+            },
+            "reason": response_text[:100] if response_text else "无法解析评分结果"
+        }
+
+
 @seek_bp.route('/api/score', methods=['POST'])
 def score_resume():
-    """对简历候选人进行评分"""
+    """对简历候选人进行评分 - 使用GLM模型"""
     try:
         data = request.get_json()
         if not data:
@@ -330,71 +421,21 @@ def score_resume():
 
 只返回JSON，不要其他内容。"""
         
-        # 使用sentence-transformers的模型生成回复（这里用embedding模拟，实际可用LLM）
-        # 由于没有接入LLM，我们用向量相似度来模拟评分
-        model = get_model()
+        # 调用GLM模型
+        glm_response = call_glm(prompt)
+        logger.info(f"GLM返回: {glm_response[:200]}...")
         
-        # 分析简历与招聘需求的语义匹配程度
-        query_emb = model.encode(query)
-        content_emb = model.encode(content)
-        
-        # 计算基础相似度
-        base_similarity = np.dot(query_emb, content_emb) / (np.linalg.norm(query_emb) * np.linalg.norm(content_emb))
-        
-        # 基于相似度生成模拟评分
-        overall_score = min(5, max(1, round(base_similarity * 5 + 2, 1)))
-        
-        # 根据关键词生成评价
-        keywords_in_content = []
-        query_keywords = query.replace(',', ' ').replace('  ', ' ').split()
-        for kw in query_keywords:
-            if kw.lower() in content.lower():
-                keywords_in_content.append(kw)
-        
-        match_ratio = len(keywords_in_content) / len(query_keywords) if query_keywords else 0
-        
-        job_match = min(5, max(1, int(match_ratio * 5 + 2)))
-        experience = min(5, max(1, int(overall_score - 0.5)))
-        skills = min(5, max(1, int(overall_score - 0.3)))
-        education = min(5, max(1, int(overall_score - 0.2)))
-        
-        # 生成评价理由
-        reasons = []
-        if keywords_in_content:
-            reasons.append(f"简历中包含关键词: {', '.join(keywords_in_content)}")
-        else:
-            reasons.append("简历内容与招聘需求有一定相关性")
-        
-        if job_match >= 4:
-            reasons.append("岗位匹配度较高")
-        elif job_match >= 3:
-            reasons.append("岗位匹配度一般")
-        else:
-            reasons.append("岗位匹配度较低")
-        
-        if overall_score >= 4:
-            reasons.append("综合表现优秀")
-        elif overall_score >= 3:
-            reasons.append("综合表现良好")
-        else:
-            reasons.append("综合表现一般，建议进一步面试了解")
-        
-        reason_text = "，".join(reasons)
+        # 解析返回结果
+        score_data = parse_glm_response(glm_response)
         
         result = {
             "success": True,
             "filename": filename,
-            "score": {
-                "job_match": job_match,
-                "experience": experience,
-                "skills": skills,
-                "education": education,
-                "overall": overall_score
-            },
-            "reason": reason_text
+            "score": score_data.get("score", {}),
+            "reason": score_data.get("reason", "")
         }
         
-        logger.info(f"评分完成: {filename}, 得分: {overall_score}")
+        logger.info(f"评分完成: {filename}")
         return jsonify(result)
     
     except Exception as e:

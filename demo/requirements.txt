@@ -3,3 +3,4 @@ numpy>=1.21.0
 qdrant-client>=1.7.0
 python-docx>=0.8.11
 flask>=2.3.0
+zai-sdk>=0.0.3.3
