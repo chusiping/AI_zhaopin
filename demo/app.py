@@ -26,7 +26,7 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-app = Flask(__name__, template_folder='template')
+app = Flask(__name__, template_folder='template', static_folder='skin', static_url_path='/skin')
 
 # 注册蓝图
 from api.seek import seek_bp
