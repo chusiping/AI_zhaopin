@@ -1,0 +1,10 @@
+/demo/model/BAAI
+/demo/简历
+*.sqlite
+/demo/__pycache__
+/demo/api/__pycache__/*.pyc
+/demo/storage/qdrant/*.lock
+/demo/log
+/demo/temp.txt
+/demo/storage
+/*.zip

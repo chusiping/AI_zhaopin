@@ -1,3 +1,3 @@
 # GLM API 配置
 # 请在这里填入你的API Key
-GLM_API_KEY = "2522e877a91141f285096a9a5c930fdb.Jy6WHA1HR3eplZn4"
+GLM_API_KEY = ""
