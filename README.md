@@ -1,4 +1,13 @@
+# 下载模型
+
+```
+from modelscope.hub.snapshot_download import snapshot_download
+# 下载到本地指定路径
+model_dir = snapshot_download('BAAI/bge-m3', cache_dir='./local_model_path')
+```
+
 ## Prompt:
+
 不同的模型所擅长的功能方向都不太一样，比如说编码minimax2.5很强，那我想知道如果我要做招聘分析，比如说选择招聘人员想知道他的所在领域的优势以及工作表现，这种语义分析选什么模型会不错？
 
 ## Response:
